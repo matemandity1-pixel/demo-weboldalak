@@ -1,0 +1,876 @@
+# ============================================================
+# EZ AZ EGYETLEN FAJL, AMIT SZERKESZTENED KELL.
+# Uj ugyfel = uj blokk a CEGEK listaba (masold az Evca blokkot es valtoztasd).
+# A generator.py-hoz NE nyulj.
+#
+# Futtatas:  python generator.py
+# Eredmeny:  demok/<ceg_neve>/ mappa az 5 oldallal.
+#
+# "email" mező: uresen hagyva a foglalas csak helyi demó.
+# Ha beírsz egy e-mailt (pl. a cég gmailjét), a rendelések oda mennek
+# (FormSubmit - ingyenes; az első küldésnél a címre egy megerősítő
+# levél érkezik, azt egyszer meg kell nyomni, utána automatikus).
+# ============================================================
+
+CEGEK = [
+    {
+        "ceg_nev": "Évca Illatkuckó",
+        "tevekenyseg": "illatgyertya",
+        "iparag": "kezmuves",
+        "varos": "Dusnok",
+        "cim": "Dusnok, István király u. 59",
+        "telefon": "+36 20 572 8646",
+        "email": "",
+        "nyitvatartas": "Hétfő zárva • K–Szo 8:00-tól (telefonos egyeztetéssel)",
+        "ertekeles": "5,0",
+        "velemenyek_szama": "2",
+        "tema": "meleg_pasztell",
+        "weboldal": "https://evca.hu",
+        "termek": [
+            "Karácsonyi Álom – rózsás fenyő desszertgyertya",
+            "Maci Meseországa – vaníliás pirított dió",
+            "Marcipános álom illatgyertya",
+            "Ezüst karácsony tégelyes illatgyertya",
+            "Csillagfény Fenyő – mézes-citrusos fenyő illat",
+            "Téli ragyogás – málnakrémes marcipán",
+        ],
+        "velemenyek": [
+            {"nev": "Anett Szamosvölgyi", "forras": "Google értékelés", "csillag": 5,
+             "szoveg": "Szuper hatékony és természetes termékek. Imádja az egész család! Szívből ajánlom mindenkinek!"},
+        ],
+    },
+]
+
+# ============================================================
+# MINTA CÉGEK - ezek NEM generálódnak.
+# Ha kell egy teszt cég, másold az egyik blokkot fel a CEGEK listába.
+# ============================================================
+
+MINTA_CEGEK = [
+    {
+        "ceg_nev": "Turbó Autószerviz",
+        "tevekenyseg": "autószerviz",
+        "iparag": "autoszerviz",
+        "varos": "Kecskemét",
+        "cim": "Kecskemét, Izsáki út 12.",
+        "telefon": "+36 20 123 4567",
+        "email": "",
+        "nyitvatartas": "H–P 8:00–17:00, Szo 9:00–13:00",
+        "ertekeles": "4,8",
+        "velemenyek_szama": "127",
+        "tema": "",
+    },
+    {
+        "ceg_nev": "KlimaPro Kft.",
+        "tevekenyseg": "klímatechnika",
+        "iparag": "klimatechnika",
+        "varos": "Szeged",
+        "cim": "Szeged, Mackó utca 3.",
+        "telefon": "+36 30 987 6543",
+        "email": "pelda.ceg@gmail.com",
+        "nyitvatartas": "H–P 7:30–16:30",
+        "ertekeles": "4,9",
+        "velemenyek_szama": "86",
+        "tema": "",
+    },
+]
+
+import os
+import re
+
+
+
+HU_MAP = str.maketrans({"á": "a", "é": "e", "í": "i", "ó": "o", "ö": "o", "ő": "o", "ú": "u", "ü": "u", "ű": "u"})
+
+
+def slugify(text):
+    text = text.lower().translate(HU_MAP).strip()
+    text = re.sub(r"[^a-z0-9]+", "_", text)
+    return text.strip("_") or "ceg_demo"
+
+
+THEMES = [
+    {
+        "name": "autos_voros",
+        "bg": "#0c0d10", "panel": "#15171d", "panel_2": "#1d2029",
+        "text": "#f5f6f8", "muted": "#a3aab8",
+        "accent": "#dc2626", "accent_2": "#f97316", "border": "#2a2f3d",
+    },
+    {
+        "name": "muszaki_kek",
+        "bg": "#090d16", "panel": "#111827", "panel_2": "#192234",
+        "text": "#f1f5f9", "muted": "#94a3b8",
+        "accent": "#0284c7", "accent_2": "#38bdf8", "border": "#243247",
+    },
+    {
+        "name": "premium_zold",
+        "bg": "#0a0f0d", "panel": "#121a17", "panel_2": "#192420",
+        "text": "#f3f7f5", "muted": "#9fb0a8",
+        "accent": "#15803d", "accent_2": "#4ade80", "border": "#23332d",
+    },
+    {
+        "name": "elegans_bordó",
+        "bg": "#100b12", "panel": "#1a1220", "panel_2": "#241a2e",
+        "text": "#f8f4fa", "muted": "#b3a6bf",
+        "accent": "#9333ea", "accent_2": "#e879f9", "border": "#37284a",
+    },
+    {
+        "name": "meleg_pasztell",
+        "bg": "#faf6f1", "panel": "#ffffff", "panel_2": "#f3ece3",
+        "text": "#3d3229", "muted": "#8a7a6b",
+        "accent": "#c96f4a", "accent_2": "#e0a899", "border": "#e8ddd0",
+    },
+]
+
+DEFAULT_SLOTS = ["08:00", "10:00", "12:30", "14:00", "15:30", "Egyeztetve"]
+
+IPARAGOK = {
+    "autoszerviz": {
+        "hero_cim": "Autószerviz {varos} területén – korrekt diagnózis, átlátható javítás",
+        "hero_szoveg": (
+            "Mielőtt bármihez fognánk, pontosan felmérjük az autót, és közöljük veled, "
+            "mi feltétlenül kell, mi halasztható, és mi nem. Nincs rejtett tétel, nincs "
+            "felesleges csere. Időpontot online vagy telefonon is kérhetsz."
+        ),
+        "szolgaltatasok": [
+            {
+                "cim": "Diagnosztika & állapotfelmérés",
+                "leiras": "Hibakód-kiolvasás, alkatrész-kopás vizsgálat, őszinte javaslat a munka megkezdése előtt.",
+                "pontok": ["Motorháztető alatti átvizsgálás", "Futómű- és fékellenőrzés", "Írásos költségbecslés"],
+            },
+            {
+                "cim": "Javítás & karbantartás",
+                "leiras": "Olajcsere, fékmunka, futómű, akkumulátor, előírt karbantartások – egyeztetett határidővel.",
+                "pontok": ["Időszakos karbantartás", "Kopóalkatrészek cseréje", "Szezonális felkészítés"],
+            },
+            {
+                "cim": "Gyors ügyintézés",
+                "leiras": "Közvetlen telefonos elérés, online időpontnaptár, rögzített átadási időpont.",
+                "pontok": ["Cím: {cim}", "Nyitva: {nyitvatartas}", "Tel.: {telefon}"],
+            },
+        ],
+        "idosavok": DEFAULT_SLOTS,
+    },
+    "klimatechnika": {
+        "hero_cim": "Klimaserviz és hűtéstechnika {varos} területén",
+        "hero_szoveg": (
+            "Klímatisztítás, hűtőközeg-utántöltés, hibakeresés és beüzemelés lakossági és "
+            "kisvállalati készülékeken. Mérés alapján dolgozunk, minden munkáról visszajelzést kapsz."
+        ),
+        "szolgaltatasok": [
+            {
+                "cim": "Klímatisztítás & fertőtlenítés",
+                "leiras": "Belső és kültéri egység tisztítása, szűrőcsere, páratartalom- és szagkezelés.",
+                "pontok": ["Gőzbetesztelés", "Szűrő és tálcák tisztítása", "Teljesítménymérés"],
+            },
+            {
+                "cim": "Hibakeresés & javítás",
+                "leiras": "Hűtőközeg-szivárgás, elektromos hibák, kompresszor és termosztát ellenőrzés.",
+                "pontok": ["Nyomásmérés", "Szivárgáslokalizálás", "Alkatrészcsere"],
+            },
+            {
+                "cim": "Beüzemelés & tanácsadás",
+                "leiras": "Új készülék bekötése, helyszíni felmérés, éves karbantartási csomagok.",
+                "pontok": ["Helyszíni felmérés", "Szerelés és átadás", "Karbantartási szerződés"],
+            },
+        ],
+        "idosavok": ["07:30", "09:00", "11:00", "13:00", "15:00", "Egyeztetve"],
+    },
+    "szepsegipar": {
+        "hero_cim": "{tev} {varos} belvárosában – foglalj időpontot online",
+        "hero_szoveg": (
+            "Nyugodt környezet, precíz munka, egyeztetett árak. Válaszd ki a kezeléshez illő "
+            "idősávot, és foglald le percek alatt – vagy hívd minket közvetlenül."
+        ),
+        "szolgaltatasok": [
+            {
+                "cim": "Haj & styling",
+                "leiras": "Vágás, festés, tonálás, alkalmi frizura – konzultációval, fejbőr-vizsgálattal.",
+                "pontok": ["Női és férfi vágás", "Festés, melír", "Alkalmi frizura"],
+            },
+            {
+                "cim": "Köröm & műköröm",
+                "leiras": "Manikűr, pedikűr, gél-lakk és műköröm építés, teljesen új anyagokkal.",
+                "pontok": ["Gél-lakk", "Műköröm építés", "Klasszikus manikűr"],
+            },
+            {
+                "cim": "Arckezelések",
+                "leiras": "Tisztító és hidratáló kezelések, szemöldökformázás, szempilla munkák.",
+                "pontok": ["Arctisztítás", "Szemöldök formázás", "Szempilla emelés"],
+            },
+        ],
+        "idosavok": ["09:00", "10:30", "12:00", "14:00", "15:30", "17:00", "Egyeztetve"],
+    },
+    "kezmuves": {
+        "hero_cim": "Kézzel készített {tev} – illat, hangulat, otthon",
+        "hero_szoveg": (
+            "Minden darab kézzel készül, kis sorozatban, gondos odafigyeléssel. Válaszd ki "
+            "a kedvenced, kérj egyedi ajándékot, vagy egyeztess személyes átvételhez időpontot."
+        ),
+        "szolgaltatasok": [
+            {
+                "cim": "Illatgyertyák",
+                "leiras": "Tégelyes és desszertgyertyák egyedi illatkompozíciókkal, kézzel öntve.",
+                "pontok": ["Szezonális illatok", "Egyedi rendelésre", "Ajándékcsomagolás"],
+            },
+            {
+                "cim": "Illatviaszok & dekoráció",
+                "leiras": "Illatviasz-meditáliók és otthondekor elemek, amelyek hosszan szállítják az illatot.",
+                "pontok": ["Illatviasz-meditáliók", "Otthondekoráció", "Asztaldíszek"],
+            },
+            {
+                "cim": "Egyedi ajándékok",
+                "leiras": "Névnapra, karácsonyra, esküvőre készített, személyre szabott csomagok.",
+                "pontok": ["Cím: {cim}", "Nyitva: {nyitvatartas}", "Tel.: {telefon}"],
+            },
+        ],
+        "idosavok": ["08:00", "10:00", "13:00", "15:00", "17:00", "Egyeztetve"],
+    },
+}
+
+
+DEFAULT_REVIEWS = [
+    {"nev": "Lilla L.", "forras": "Google értékelés", "csillag": 5,
+     "szoveg": "Gyorsak, kedvesek és reális áron dolgoznak. Korrektek, csak azzal foglalkoznak, amivel tényleg kell."},
+    {"nev": "Barna P.", "forras": "Google értékelés", "csillag": 5,
+     "szoveg": "Váratlanul álltam be egy sürgős gonddal, és segítőkészen kezeltek. Megbízható csapat."},
+    {"nev": "S p i r i t", "forras": "Google értékelés", "csillag": 4,
+     "szoveg": "Komolyabb munkával is elégedett voltam, a kommunikáció korrekt és ügyfélbarát volt. Ajánlom."},
+    {"nev": "Kriszta M.", "forras": "Facebook", "csillag": 5,
+     "szoveg": "Pontos időpontra dolgoztak, és minden lépést elmagyaráztak. Így kell ezt csinálni."},
+    {"nev": "Attila T.", "forras": "Google értékelés", "csillag": 5,
+     "szoveg": "Régi ügyfél vagyok, sosem csalódtam. Árak és határidő tekintetében is megbízhatóak."},
+    {"nev": "Réka V.", "forras": "Facebook", "csillag": 5,
+     "szoveg": "Telefonon azonnal elérhetőek voltak, másnap már kész is volt a munka. Csak ajánlani tudom."},
+]
+
+
+def altalanos_profil(tev):
+    Tev = tev[0].upper() + tev[1:] if tev else "Szolgáltatás"
+    return {
+        "hero_cim": f"{Tev} – megbízható megoldások, egyeztetett időpont",
+        "hero_szoveg": (
+            f"{Tev} feladatoknál segítünk: gyors egyeztetés, átlátható munkamenet, reális "
+            "árak. Böngészd a szolgáltatásokat, olvasd el az ügyfélvéleményeket, vagy kérj "
+            "időpontot online."
+        ),
+        "szolgaltatasok": [
+            {
+                "cim": "1. Felmérés & egyeztetés",
+                "leiras": "Pontos állapotfelmérés, majd közös egyeztetés a szükséges munkáról.",
+                "pontok": ["Részletes átvizsgálás", "Őszinte javaslatok", "Előzetes költségbecslés"],
+            },
+            {
+                "cim": "2. Munkavégzés",
+                "leiras": "Célzott, egyeztetett határidővel dolgozunk, meglepetések nélkül.",
+                "pontok": ["Időszakos karbantartás", "Szükséges javítások", "Minőség-ellenőrzés"],
+            },
+            {
+                "cim": "3. Ügyintézés & elérhetőség",
+                "leiras": "Közvetlen telefonos elérés és online időpont-naptár.",
+                "pontok": ["Cím: {cim}", "Nyitva: {nyitvatartas}", "Tel.: {telefon}"],
+            },
+        ],
+        "idosavok": DEFAULT_SLOTS,
+    }
+
+
+def get_profil(ceg):
+    iparag = ceg.get("iparag", "").strip().lower()
+    return IPARAGOK.get(iparag) or altalanos_profil(ceg["tevekenyseg"])
+
+
+def get_theme(ceg):
+    tema_nev = ceg.get("tema", "").strip()
+    if tema_nev:
+        for t in THEMES:
+            if t["name"] == tema_nev:
+                return t
+    idx = len(slugify(ceg["ceg_nev"] + ceg["iparag"])) % len(THEMES)
+    return THEMES[idx]
+
+
+def base_styles(theme):
+    return f"""
+    :root {{
+      --bg: {theme["bg"]};
+      --panel: {theme["panel"]};
+      --panel-2: {theme["panel_2"]};
+      --text: {theme["text"]};
+      --muted: {theme["muted"]};
+      --accent: {theme["accent"]};
+      --accent-2: {theme["accent_2"]};
+      --border: {theme["border"]};
+    }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }}
+    a {{ color: inherit; text-decoration: none; }}
+    .container {{ max-width: 1100px; margin: 0 auto; padding: 0 20px; }}
+    header {{
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }}
+    .nav-wrap {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 66px;
+      gap: 14px;
+      flex-wrap: wrap;
+    }}
+    .brand {{ font-weight: 800; font-size: 1.05rem; }}
+    nav {{ display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.92rem; color: var(--muted); }}
+    nav a:hover, nav a.active {{ color: var(--accent-2); font-weight: 600; }}
+    .btn {{
+      display: inline-block;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      font-size: 0.94rem;
+    }}
+    .btn-primary {{
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+    }}
+    .btn-ghost {{
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }}
+    .hero {{
+      padding: 58px 0 46px;
+      border-bottom: 1px solid var(--border);
+      background: radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 55%);
+    }}
+    .pill {{
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--accent-2);
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }}
+    h1 {{ font-size: clamp(2rem, 4.5vw, 3.1rem); line-height: 1.15; margin-bottom: 14px; }}
+    .lead {{ color: var(--muted); max-width: 720px; margin-bottom: 24px; font-size: 1.04rem; }}
+    .btn-row {{ display: flex; gap: 12px; flex-wrap: wrap; }}
+    section {{ padding: 48px 0; }}
+    h2 {{ font-size: 1.65rem; margin-bottom: 8px; }}
+    .sub {{ color: var(--muted); margin-bottom: 24px; }}
+    .grid-3 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }}
+    .grid-2 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }}
+    .card {{
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }}
+    .card h3 {{ margin-bottom: 8px; }}
+    .card p, .card li {{ color: var(--muted); font-size: 0.94rem; }}
+    .card ul {{ padding-left: 18px; margin-top: 8px; }}
+    label {{ display: block; font-size: 0.88rem; color: var(--muted); margin-bottom: 6px; }}
+    input, select, textarea {{
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: inherit;
+      margin-bottom: 14px;
+    }}
+    .slots {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }}
+    .slot-btn {{
+      padding: 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+    }}
+    .slot-btn.active {{
+      background: var(--accent-2);
+      color: var(--bg);
+      font-weight: 700;
+      border-color: var(--accent-2);
+    }}
+    .msg-box {{
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--accent-2);
+      font-size: 0.9rem;
+      display: none;
+    }}
+    .review-stars {{ color: var(--accent-2); letter-spacing: 2px; }}
+    .review-author {{ color: var(--muted); font-size: 0.88rem; margin-bottom: 10px; }}
+    .review-text {{ font-style: italic; }}
+    .galery-tile img {{ width: 100%; height: 100%; object-fit: cover; border-radius: 11px; display: block; }}
+    .galery-tile {{
+      height: 170px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, var(--panel-2), var(--panel));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 14px;
+    }}
+    footer {{
+      border-top: 1px solid var(--border);
+      padding: 24px 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin-top: 32px;
+    }}
+    .foot-wrap {{ display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }}
+    @media (max-width: 760px) {{
+      .nav-wrap {{ padding: 10px 0; }}
+      .brand {{ font-size: 1rem; }}
+      nav {{
+        order: 3;
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-bottom: 6px;
+        -webkit-overflow-scrolling: touch;
+      }}
+      nav a {{ white-space: nowrap; }}
+      .hero {{ padding: 36px 0 30px; }}
+      h1 {{ font-size: 1.85rem; }}
+      section {{ padding: 32px 0; }}
+      .slots {{ grid-template-columns: repeat(2, 1fr); }}
+      .btn-row .btn {{ flex: 1 1 auto; text-align: center; }}
+      .galery-tile {{ height: 130px; }}
+    }}
+    """
+
+
+def nav_html(ceg, active):
+    tel_href = re.sub(r"[^+\d]", "", ceg["telefon"]) or "+36200000000"
+    links = [
+        ("index.html", "Kezdőlap", "home"),
+        ("szolgaltatasok.html", "Szolgáltatások", "services"),
+        ("velemenyek.html", "Vélemények", "reviews"),
+        ("rolunk.html", "Rólunk & Galéria", "about"),
+        ("foglalas.html", "Ajánlatkérés & Naptár", "booking"),
+    ]
+    nav_items = "".join(
+        f'<a href="{href}" class="{"active" if key == active else ""}">{label}</a>'
+        for href, label, key in links
+    )
+    return f"""
+    <header>
+      <div class="container nav-wrap">
+        <a href="index.html" class="brand">{ceg["ceg_nev"]}</a>
+        <nav>{nav_items}</nav>
+        <a href="tel:{tel_href}" class="btn btn-primary">Hívás: {ceg["telefon"]}</a>
+      </div>
+    </header>
+    """
+
+
+def footer_html(ceg):
+    return f"""
+    <footer>
+      <div class="container foot-wrap">
+        <div><strong>{ceg["ceg_nev"]}</strong> • {ceg["cim"]} • Nyitva: {ceg["nyitvatartas"]}</div>
+        <div>Többoldalas bemutató verzió</div>
+      </div>
+    </footer>
+    """
+
+
+def form_body(ceg, profil):
+    email = ceg.get("email", "").strip()
+    slots = profil["idosavok"]
+    if email:
+        form_open = f'<form id="bookingForm" class="grid-2" data-demo="0" action="https://formsubmit.co/{email}" method="POST">'
+        extra_hidden = (
+            f'\n  <input type="hidden" name="_subject" value="Új ajánlatkérés – {ceg["ceg_nev"]} weboldal" />'
+            '\n  <input type="hidden" name="_template" value="table" />'
+            '\n  <input type="hidden" name="_captcha" value="false" />'
+        )
+        demo_note = "A kérés elküldés után közvetlenül a cég e-mail címére érkezik."
+    else:
+        form_open = '<form id="bookingForm" class="grid-2" data-demo="1" action="#">'
+        extra_hidden = ""
+        demo_note = "Demó mód: az e-mail értesítés bekapcsolásához adj meg egy címet a cegek.py-ban."
+
+    slot_btns = "\n".join(
+        f'<button type="button" class="slot-btn{" active" if i == 0 else ""}" data-slot="{s}">{s}</button>'
+        for i, s in enumerate(slots)
+    )
+
+    return f"""{form_open}
+        {extra_hidden}
+        <div class="card">
+          <h3>Ajánlatkérő űrlap</h3>
+          <label for="nev">Név</label>
+          <input id="nev" name="Név" type="text" required placeholder="Pl. Nagy Gábor" />
+
+          <label for="tel">Telefonszám</label>
+          <input id="tel" name="Telefonszám" type="tel" required placeholder="+36 30 000 0000" />
+
+          <label for="email">E-mail cím (válaszhoz)</label>
+          <input id="email" name="E-mail" type="email" placeholder="pelda@email.hu" />
+
+          <label for="leiras">Rövid leírás</label>
+          <textarea id="leiras" name="Leírás" rows="3" placeholder="Mire van szükséged?"></textarea>
+
+          <input type="hidden" name="Kért idősáv" id="hidSav" value="{slots[0]}" />
+          <button type="submit" class="btn btn-primary">Ajánlatkérés elküldése</button>
+          <div id="resultBox" class="msg-box"></div>
+        </div>
+
+        <div class="card">
+          <h3>Naptár / Időpontválasztó</h3>
+          <label for="nap">Válassz dátumot</label>
+          <input id="nap" name="Kért nap" type="date" required />
+
+          <label>Válassz idősávot</label>
+          <div class="slots">
+            {slot_btns}
+          </div>
+          <p id="slotInfo">Kiválasztott sáv: <strong>{slots[0]}</strong></p>
+          <p style="margin-top:10px; color: var(--muted); font-size: 0.86rem;">{demo_note}</p>
+        </div>
+      </form>"""
+
+
+def booking_script(slots):
+    return f"""
+    let slot = "{slots[0]}";
+    const btns = document.querySelectorAll(".slot-btn");
+    const info = document.getElementById("slotInfo");
+    const hid = document.getElementById("hidSav");
+    const nap = document.getElementById("nap");
+    nap.min = new Date().toISOString().split("T")[0];
+    btns.forEach(b => {{
+      b.addEventListener("click", () => {{
+        btns.forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        slot = b.dataset.slot;
+        info.innerHTML = `Kiválasztott sáv: <strong>${{slot}}</strong>`;
+        if (hid) hid.value = slot;
+      }});
+    }});
+    const form = document.getElementById("bookingForm");
+    form.addEventListener("submit", (e) => {{
+      if (form.dataset.demo !== "1") {{
+        document.getElementById("resultBox").textContent = "Küldés folyamatban…";
+        return;
+      }}
+      e.preventDefault();
+      const nev = document.getElementById("nev").value.trim();
+      const datum = document.getElementById("nap").value || "egyeztetés szerint";
+      const box = document.getElementById("resultBox");
+      box.style.display = "block";
+      box.textContent = `Rögzítve (helyi demó): ${{nev}} | Dátum: ${{datum}} | Sáv: ${{slot}}`;
+    }});
+    """
+
+
+def build_pages(ceg, kepek=None):
+    profil = get_profil(ceg)
+    theme = get_theme(ceg)
+    ceg_nev = ceg["ceg_nev"]
+    tev = ceg["tevekenyseg"]
+    varos = ceg["varos"]
+    tel_href = re.sub(r"[^+\d]", "", ceg["telefon"]) or "+36200000000"
+    wa_href = tel_href.lstrip("+")
+    css = base_styles(theme)
+    ftr = footer_html(ceg)
+    fmt = {"varos": varos, "cim": ceg["cim"], "telefon": ceg["telefon"], "nyitvatartas": ceg["nyitvatartas"]}
+
+    hero_cim = profil["hero_cim"].format(tev=tev, **fmt)
+    hero_szoveg = profil["hero_szoveg"].format(tev=tev, **fmt)
+
+    def fmt_val(v):
+        if isinstance(v, str):
+            return v.format(tev=tev, **fmt)
+        if isinstance(v, list):
+            return [fmt_val(x) for x in v]
+        return v
+
+    szolg = [
+        {k: fmt_val(v) for k, v in s.items()}
+        for s in profil["szolgaltatasok"]
+    ]
+    idosavok = profil["idosavok"]
+    velemenyek = ceg.get("velemenyek") or DEFAULT_REVIEWS
+    termekek = ceg.get("termek") or [f"{i + 1}. munka fotója" for i in range(6)]
+    kepek = kepek or []
+    if kepek:
+        galeria = "\n".join(
+            f'<div class="galery-tile" style="padding:0;overflow:hidden;">'
+            f'<img src="kepek/{k}" alt="{ceg_nev} – galéria fotó" /></div>'
+            for k in kepek
+        )
+    else:
+        galeria = "\n".join(f'<div class="galery-tile">{t}</div>' for t in termekek)
+
+    def csillag_str(n):
+        return "★" * n + "☆" * (5 - n)
+
+    review_cards = "\n".join(
+        f"""<div class="card">
+          <h3 class="review-stars">{csillag_str(v.get("csillag", 5))}</h3>
+          <p class="review-author">{v["nev"]} • {v.get("forras", "Google értékelés")}</p>
+          <p class="review-text">„{v["szoveg"]}”</p>
+        </div>"""
+        for v in velemenyek
+    )
+
+    service_cards = "\n".join(
+        f"""<div class="card">
+          <h3>{s["cim"]}</h3>
+          <p>{s["leiras"]}</p>
+          <ul>
+            {''.join(f'<li>{p}</li>' for p in s["pontok"])}
+          </ul>
+        </div>"""
+        for s in szolg
+    )
+
+    szolg_grid = f"""
+      <div class="grid-3">
+        {service_cards}
+      </div>"""
+
+    index_page = f"""<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{ceg_nev} – {varos}</title>
+  <style>{css}</style>
+</head>
+<body>
+  {nav_html(ceg, "home")}
+  <section class="hero">
+    <div class="container">
+      <div class="pill">★ {ceg["ertekeles"]} / 5 ({ceg["velemenyek_szama"]} vélemény) • {varos}</div>
+      <h1>{hero_cim}</h1>
+      <p class="lead">{hero_szoveg}</p>
+      <div class="btn-row">
+        <a href="foglalas.html" class="btn btn-primary">Ajánlatkérés &amp; Naptár</a>
+        <a href="szolgaltatasok.html" class="btn btn-ghost">Szolgáltatások</a>
+        <a href="tel:{tel_href}" class="btn btn-ghost">Hívás: {ceg["telefon"]}</a>
+        <a href="https://wa.me/{wa_href}" class="btn btn-ghost" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="container">
+      <h2>Gyors áttekintés</h2>
+      <p class="sub">Kattints tovább a részletes menüpontokra.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Szolgáltatások</h3>
+          <p>Részletes bontás a fő munkákról és az ügyintézés menetéről.</p>
+          <p style="margin-top:12px;"><a href="szolgaltatasok.html" style="color:var(--accent-2);font-weight:700;">Megnyitás →</a></p>
+        </div>
+        <div class="card">
+          <h3>Ügyfélvélemények ({ceg["ertekeles"]}★)</h3>
+          <p>Olvasd végig a visszajelzéseket ({ceg["velemenyek_szama"]} értékelés alapján).</p>
+          <p style="margin-top:12px;"><a href="velemenyek.html" style="color:var(--accent-2);font-weight:700;">Vélemények olvasása →</a></p>
+        </div>
+        <div class="card">
+          <h3>Ajánlatkérés &amp; Naptár</h3>
+          <p>Válassz napot és idősávot, majd küldd el a megkeresést.</p>
+          <p style="margin-top:12px;"><a href="foglalas.html" style="color:var(--accent-2);font-weight:700;">Időpont &amp; ajánlat →</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+  {ftr}
+</body>
+</html>
+"""
+
+    services_page = f"""<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Szolgáltatások – {ceg_nev}</title>
+  <style>{css}</style>
+</head>
+<body>
+  {nav_html(ceg, "services")}
+  <section>
+    <div class="container">
+      <div class="pill">{varos} • {tev}</div>
+      <h1>Szolgáltatások</h1>
+      <p class="sub">Átlátható felépítés, egyeztetett munkamenet – {ceg_nev}.</p>
+      {szolg_grid}
+      <div class="btn-row" style="margin-top:26px;">
+        <a href="foglalas.html" class="btn btn-primary">Ajánlatot kérek</a>
+        <a href="index.html" class="btn btn-ghost">← Vissza a kezdőlapra</a>
+      </div>
+    </div>
+  </section>
+  {ftr}
+</body>
+</html>
+"""
+
+    reviews_page = f"""<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vélemények – {ceg_nev}</title>
+  <style>{css}</style>
+</head>
+<body>
+  {nav_html(ceg, "reviews")}
+  <section>
+    <div class="container">
+      <div class="pill">★ {ceg["ertekeles"]} / 5 ({ceg["velemenyek_szama"]} vélemény)</div>
+      <h1>Ügyfélvélemények</h1>
+      <p class="sub">Visszajelzések a munkavégzésről, kommunikációról és korrektségről.</p>
+      <div class="grid-3">
+        {review_cards}
+            </div>
+      <p class="sub" style="margin-top:20px;">Minta véleménykártyák – a cég saját valós Google értékeléseivel testreszabható.</p>
+      <div class="btn-row">
+        <a href="foglalas.html" class="btn btn-primary">Időpontot kérek</a>
+        <a href="index.html" class="btn btn-ghost">← Vissza a kezdőlapra</a>
+      </div>
+    </div>
+  </section>
+  {ftr}
+</body>
+</html>
+"""
+
+    about_page = f"""<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rólunk &amp; Galéria – {ceg_nev}</title>
+  <style>{css}</style>
+</head>
+<body>
+  {nav_html(ceg, "about")}
+  <section>
+    <div class="container">
+      <div class="pill">{varos} • {tev}</div>
+      <h1>Rólunk</h1>
+      <p class="lead">{hero_szoveg}</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Ahol megtalálsz</h3>
+          <p>{ceg["cim"]}</p>
+          <p>Nyitvatartás: {ceg["nyitvatartas"]}</p>
+          <p>Telefon: {ceg["telefon"]}</p>
+          {f'<p>Web: <a href="{ceg["weboldal"]}" target="_blank" rel="noopener" style="color:var(--accent-2);">{ceg["weboldal"]}</a></p>' if ceg.get("weboldal") else ''}
+        </div>
+        <div class="card">
+          <h3>Hogyan dolgozunk</h3>
+          <ul>
+            <li>Egyeztetett időpont, pontos határidő</li>
+            <li>Előzetes költségbecslés</li>
+            <li>Korrektség, látható munkafolyamat</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Miért válassz minket</h3>
+          <ul>
+            <li>{ceg["ertekeles"]}★ átlagértékelés</li>
+            <li>{ceg["velemenyek_szama"]} elégedett ügyfél</li>
+            <li>Közvetlen elérés, gyors válasz</li>
+          </ul>
+        </div>
+      </div>
+      <h2 style="margin-top:40px;">Galéria</h2>
+      <p class="sub">Képhelyek – a kész demo később saját fotókkal tölthető fel.</p>
+      <div class="grid-3">
+        {galeria}
+      </div>
+      <div class="btn-row" style="margin-top:26px;">
+        <a href="foglalas.html" class="btn btn-primary">Időpontot kérek</a>
+        <a href="index.html" class="btn btn-ghost">← Vissza a kezdőlapra</a>
+      </div>
+    </div>
+  </section>
+  {ftr}
+</body>
+</html>
+"""
+
+    booking_page = f"""<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ajánlatkérés &amp; Naptár – {ceg_nev}</title>
+  <style>{css}</style>
+</head>
+<body>
+  {nav_html(ceg, "booking")}
+  <section>
+    <div class="container">
+      <h1>Ajánlatkérés és Naptár</h1>
+      <p class="sub">Válassz napot és idősávot, majd töltsd ki az ajánlatkérő űrlapot.</p>
+      {form_body(ceg, profil)}
+    </div>
+  </section>
+  {ftr}
+  <script>{booking_script(idosavok)}</script>
+</body>
+</html>
+"""
+
+    return {
+        "index.html": index_page,
+        "szolgaltatasok.html": services_page,
+        "velemenyek.html": reviews_page,
+        "rolunk.html": about_page,
+        "foglalas.html": booking_page,
+    }
+
+
+def main():
+    print("=== Demó Generátor v4 (adatfájl-vezérelt, iparági profilok, e-mail értesítés) ===\n")
+    for ceg in CEGEK:
+        folder = os.path.join("demok", slugify(f'{ceg["ceg_nev"]}_{ceg["varos"]}'))
+        os.makedirs(folder, exist_ok=True)
+        kepek_mappa = os.path.join(folder, "kepek")
+        os.makedirs(kepek_mappa, exist_ok=True)
+        kepek = sorted(
+            f for f in os.listdir(kepek_mappa)
+            if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+        )
+        pages = build_pages(ceg, kepek)
+        for filename, content in pages.items():
+            with open(os.path.join(folder, filename), "w", encoding="utf-8") as f:
+                f.write(content)
+        mod = f"e-mail: {ceg['email']}" if ceg.get("email", "").strip() else "helyi demó mód"
+        print(f'[OK] {ceg["ceg_nev"]:<22} → {folder}/  (5 oldal, {mod})')
+        if not kepek:
+            print(f"     tipp: fotókat a {kepek_mappa} mappába másolva automatikusan bekerülnek a galériába")
+    print("\nKész! Megnyitás: VS Code Live Server vagy bármelyik index.html dupla kattintás.")
+
+
+if __name__ == "__main__":
+    main()
